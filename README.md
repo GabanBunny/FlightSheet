@@ -7,8 +7,8 @@ A zero-dependency **Brave / Chromium (Manifest V3)** extension that captures dai
 ## Features
 
 - **1-Click Export:** Opens a single visible tab, walks through each configured route and airline sequentially, opens the Departure calendar, steps across your date range, and downloads the `.xlsx` automatically.
-- **Single or Multi-Route:** Run a single one-way route (`SGN → NRT`), a round-trip pair (`DAD → HKG` + `HKG → DAD`), or multiple routes side by side in one sheet.
-- **Flexible Airlines:** Filter by 2-character IATA airline codes (e.g. `UO, HX`, `VN, VJ`) or leave the field **blank** to capture the cheapest fare across **all airlines**.
+- **Single or Multi-Route Dropdowns:** Pick airports from grouped **Vietnam** and **International** dropdown lists (or type any custom 3-letter IATA code) — run a single route (`SGN → DAD`), a round-trip pair (`DAD ↔ HKG`), or multiple routes side by side in one sheet.
+- **One-Click Airline Picker:** Click **All Airlines** (cheapest across every carrier) or pick individual airlines like **Vietnam Airlines (`VN`)**, **Vietjet Air (`VJ`)**, **Bamboo (`QH`)**, **Vietravel (`VU`)**, **HK Express (`UO`)**, **HK Airlines (`HX`)**, plus an optional box for any other IATA code.
 - **Styled Excel Output (`.xlsx`):**
   - Single worksheet named `Daily Prices` with side-by-side tables per route
   - Blue merged route banners (`#BDD7EE`) and gray bold headers (`#F2F2F2`)
@@ -33,13 +33,13 @@ A zero-dependency **Brave / Chromium (Manifest V3)** extension that captures dai
 ## How to Use
 
 1. **Open the FlightSheet popup** from Brave's toolbar.
-2. **Configure your routes** (3-letter IATA airport codes, e.g. `DAD`, `HKG`, `SGN`, `NRT`):
-   - **Single route:** Keep 1 row (`From → To`) and remove extras with `×`.
-   - **Round-trip pair:** Fill row 1, then click **`⇄ Return`** to add the reverse direction automatically.
+2. **Pick your routes** from the **From → To** airport dropdowns (grouped into **Vietnam** and **International**, with an **Other (type code)...** option at the bottom):
+   - **Single route:** Keep 1 row (e.g. `Ho Chi Minh City (SGN) → Da Nang (DAD)`) and remove extras with `×`.
+   - **Round-trip pair:** Pick row 1, then click **`⇄ Return`** to add the reverse direction automatically.
    - **Multi-route:** Click **`+ Add`** to add as many routes as you want.
-3. **Configure airlines:**
-   - Enter comma-separated 2-character IATA codes (e.g. `UO, HX` for HK Express & Hong Kong Airlines).
-   - Or leave **blank** to pull the cheapest fare across **All Airlines**.
+3. **Pick airlines:**
+   - Click **All Airlines** for the cheapest fare across every airline, or click one or more airline pills (e.g. **Vietnam Airlines (VN)**, **Vietjet Air (VJ)**, **HK Express (UO)**).
+   - Need another airline? Type its 2-letter code in the optional **Other airline codes** box.
 4. **Pick dates & stops:**
    - Set **Start** and **End** dates (default: `2027-04-01` to `2027-06-30`).
    - Check **Nonstop only** for direct flights only, or uncheck to include connecting flights.

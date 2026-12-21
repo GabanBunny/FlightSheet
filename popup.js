@@ -2,12 +2,17 @@
   "use strict";
 
   const GF = globalThis.GFExporter;
+  const PRESET_AIRPORT_CODES = new Set(
+    GF.AIRPORT_GROUPS.flatMap((g) => g.airports.map((a) => a.code))
+  );
+  const PRESET_AIRLINE_CODES = new Set(GF.PRESET_AIRLINES.map((a) => a.code));
 
   const subtitleEl = document.getElementById("subtitle");
   const routeRowsEl = document.getElementById("route-rows");
   const btnAddRoute = document.getElementById("btn-add-route");
   const btnAddReturn = document.getElementById("btn-add-return");
-  const airlinesInputEl = document.getElementById("airlines-input");
+  const airlineChipsEl = document.getElementById("airline-chips");
+  const otherAirlinesEl = document.getElementById("other-airlines-input");
   const startDateEl = document.getElementById("start-date");
   const endDateEl = document.getElementById("end-date");
   const nonstopEl = document.getElementById("nonstop-only");
@@ -22,7 +27,9 @@
   const btnCopyLog = document.getElementById("btn-copy-log");
 
   let currentState = null;
+  // Each draft route tracks { orig, dest, customOrig, customDest }
   let draftRoutes = [];
+  let selectedPresetAirlines = new Set();
   let dirtyFields = false;
 
   function formatSubtitle(config) {
@@ -40,45 +47,105 @@
     return `${routePart} • ${airlinePart}`;
   }
 
+  function buildAirportControl(idx, field, disabled) {
+    const customFlag = field === "orig" ? "customOrig" : "customDest";
+    const cell = document.createElement("div");
+    cell.className = "airport-cell";
+
+    if (draftRoutes[idx][customFlag]) {
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.maxLength = 3;
+      inp.placeholder = field === "orig" ? "SGN" : "DAD";
+      inp.className = "iata-input";
+      inp.value = draftRoutes[idx][field] || "";
+      inp.disabled = disabled;
+      inp.addEventListener("input", () => {
+        inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, "");
+        draftRoutes[idx][field] = inp.value;
+        dirtyFields = true;
+        inp.classList.remove("invalid");
+      });
+      inp.addEventListener("change", () => saveConfig());
+
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "back-btn";
+      backBtn.textContent = "▾";
+      backBtn.title = "Pick from airport list";
+      backBtn.disabled = disabled;
+      backBtn.addEventListener("click", () => {
+        draftRoutes[idx][customFlag] = false;
+        if (!PRESET_AIRPORT_CODES.has(draftRoutes[idx][field])) {
+          draftRoutes[idx][field] = field === "orig" ? "SGN" : "DAD";
+        }
+        dirtyFields = true;
+        renderRouteRows(disabled);
+        saveConfig();
+      });
+
+      cell.appendChild(inp);
+      cell.appendChild(backBtn);
+      return cell;
+    }
+
+    const sel = document.createElement("select");
+    sel.className = "airport-select";
+    sel.disabled = disabled;
+
+    for (const grp of GF.AIRPORT_GROUPS) {
+      const optGroup = document.createElement("optgroup");
+      optGroup.label = grp.group;
+      for (const ap of grp.airports) {
+        const opt = document.createElement("option");
+        opt.value = ap.code;
+        opt.textContent = `${ap.name} (${ap.code})`;
+        optGroup.appendChild(opt);
+      }
+      sel.appendChild(optGroup);
+    }
+
+    const customOpt = document.createElement("option");
+    customOpt.value = "__CUSTOM__";
+    customOpt.textContent = "Other (type code)...";
+    sel.appendChild(customOpt);
+
+    const val = draftRoutes[idx][field];
+    sel.value = PRESET_AIRPORT_CODES.has(val) ? val : "__CUSTOM__";
+
+    sel.addEventListener("change", () => {
+      if (sel.value === "__CUSTOM__") {
+        draftRoutes[idx][customFlag] = true;
+        draftRoutes[idx][field] = "";
+        dirtyFields = true;
+        renderRouteRows(disabled);
+        const rows = routeRowsEl.querySelectorAll(".route-row");
+        const targetCell = rows[idx] && rows[idx].querySelectorAll(".airport-cell")[field === "orig" ? 0 : 1];
+        const inp = targetCell && targetCell.querySelector("input");
+        if (inp) inp.focus();
+        return;
+      }
+      draftRoutes[idx][field] = sel.value;
+      dirtyFields = true;
+      sel.classList.remove("invalid");
+      saveConfig();
+    });
+
+    cell.appendChild(sel);
+    return cell;
+  }
+
   function renderRouteRows(disabled) {
     routeRowsEl.innerHTML = "";
     draftRoutes.forEach((r, idx) => {
       const row = document.createElement("div");
       row.className = "route-row";
 
-      const origIn = document.createElement("input");
-      origIn.type = "text";
-      origIn.maxLength = 3;
-      origIn.placeholder = "DAD";
-      origIn.className = "iata-input";
-      origIn.value = r.orig || "";
-      origIn.disabled = disabled;
-      origIn.addEventListener("input", () => {
-        origIn.value = origIn.value.toUpperCase().replace(/[^A-Z]/g, "");
-        draftRoutes[idx].orig = origIn.value;
-        dirtyFields = true;
-        origIn.classList.remove("invalid");
-      });
-      origIn.addEventListener("change", () => saveConfig());
-
+      const origCtrl = buildAirportControl(idx, "orig", disabled);
       const arrow = document.createElement("span");
       arrow.className = "route-arrow";
       arrow.textContent = "→";
-
-      const destIn = document.createElement("input");
-      destIn.type = "text";
-      destIn.maxLength = 3;
-      destIn.placeholder = "HKG";
-      destIn.className = "iata-input";
-      destIn.value = r.dest || "";
-      destIn.disabled = disabled;
-      destIn.addEventListener("input", () => {
-        destIn.value = destIn.value.toUpperCase().replace(/[^A-Z]/g, "");
-        draftRoutes[idx].dest = destIn.value;
-        dirtyFields = true;
-        destIn.classList.remove("invalid");
-      });
-      destIn.addEventListener("change", () => saveConfig());
+      const destCtrl = buildAirportControl(idx, "dest", disabled);
 
       const rmBtn = document.createElement("button");
       rmBtn.type = "button";
@@ -94,12 +161,53 @@
         saveConfig();
       });
 
-      row.appendChild(origIn);
+      row.appendChild(origCtrl);
       row.appendChild(arrow);
-      row.appendChild(destIn);
+      row.appendChild(destCtrl);
       row.appendChild(rmBtn);
       routeRowsEl.appendChild(row);
     });
+  }
+
+  function renderAirlineChips(disabled) {
+    airlineChipsEl.innerHTML = "";
+    const otherRaw = otherAirlinesEl.value.trim();
+    const isAllSelected = selectedPresetAirlines.size === 0 && !otherRaw;
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "chip all" + (isAllSelected ? " selected" : "");
+    allBtn.textContent = "All Airlines";
+    allBtn.disabled = disabled;
+    allBtn.addEventListener("click", () => {
+      selectedPresetAirlines.clear();
+      otherAirlinesEl.value = "";
+      otherAirlinesEl.classList.remove("invalid");
+      dirtyFields = true;
+      renderAirlineChips(disabled);
+      saveConfig();
+    });
+    airlineChipsEl.appendChild(allBtn);
+
+    for (const a of GF.PRESET_AIRLINES) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const selected = selectedPresetAirlines.has(a.code);
+      btn.className = "chip" + (selected ? " selected" : "");
+      btn.textContent = `${a.shortName} (${a.code})`;
+      btn.disabled = disabled;
+      btn.addEventListener("click", () => {
+        if (selectedPresetAirlines.has(a.code)) {
+          selectedPresetAirlines.delete(a.code);
+        } else {
+          selectedPresetAirlines.add(a.code);
+        }
+        dirtyFields = true;
+        renderAirlineChips(disabled);
+        saveConfig();
+      });
+      airlineChipsEl.appendChild(btn);
+    }
   }
 
   function isEditingConfig() {
@@ -107,7 +215,7 @@
     return Boolean(
       active &&
         (routeRowsEl.contains(active) ||
-          active === airlinesInputEl ||
+          active === otherAirlinesEl ||
           active === startDateEl ||
           active === endDateEl)
     );
@@ -117,13 +225,34 @@
     startDateEl.disabled = disabled;
     endDateEl.disabled = disabled;
     nonstopEl.disabled = disabled;
-    airlinesInputEl.disabled = disabled;
+    otherAirlinesEl.disabled = disabled;
     btnAddRoute.disabled = disabled;
     btnAddReturn.disabled = disabled;
-    for (const el of routeRowsEl.querySelectorAll("input")) el.disabled = disabled;
+    for (const el of routeRowsEl.querySelectorAll("input, select, button.back-btn")) {
+      el.disabled = disabled;
+    }
     for (const btn of routeRowsEl.querySelectorAll("button.remove-btn")) {
       btn.disabled = disabled || draftRoutes.length <= 1;
     }
+    for (const btn of airlineChipsEl.querySelectorAll("button.chip")) {
+      btn.disabled = disabled;
+    }
+  }
+
+  function syncAirlinesFromConfig(airlines) {
+    selectedPresetAirlines = new Set();
+    const extras = [];
+    for (const a of airlines || []) {
+      const code = String(a.code || "").trim().toUpperCase();
+      if (!code) continue;
+      if (PRESET_AIRLINE_CODES.has(code)) {
+        selectedPresetAirlines.add(code);
+      } else {
+        extras.push(code);
+      }
+    }
+    otherAirlinesEl.value = extras.join(", ");
+    otherAirlinesEl.classList.remove("invalid");
   }
 
   function render(state, { forceSyncInputs = false } = {}) {
@@ -139,12 +268,19 @@
     nonstopEl.checked = Boolean(config.nonstopOnly);
 
     if (forceSyncInputs || (!dirtyFields && !isEditingConfig())) {
-      draftRoutes = (config.routes || []).map((r) => ({ orig: r.orig, dest: r.dest }));
-      if (!draftRoutes.length) draftRoutes = [{ orig: "DAD", dest: "HKG" }];
-      airlinesInputEl.value = GF.formatAirlinesInput(config.airlines);
-      airlinesInputEl.classList.remove("invalid");
+      draftRoutes = (config.routes || []).map((r) => ({
+        orig: r.orig,
+        dest: r.dest,
+        customOrig: !PRESET_AIRPORT_CODES.has(r.orig),
+        customDest: !PRESET_AIRPORT_CODES.has(r.dest),
+      }));
+      if (!draftRoutes.length) {
+        draftRoutes = [{ orig: "SGN", dest: "DAD", customOrig: false, customDest: false }];
+      }
+      syncAirlinesFromConfig(config.airlines);
       dirtyFields = false;
       renderRouteRows(disableConfig);
+      renderAirlineChips(disableConfig);
     }
     updateConfigDisabled(disableConfig);
 
@@ -224,7 +360,7 @@
       return { ok: false, error: "Invalid date range (Start must be <= End)." };
     }
 
-    const rowInputs = routeRowsEl.querySelectorAll(".route-row");
+    const rowNodes = routeRowsEl.querySelectorAll(".route-row");
     const seenRouteKeys = new Set();
     for (let i = 0; i < draftRoutes.length; i++) {
       const r = draftRoutes[i];
@@ -234,13 +370,14 @@
       const key = `${r.orig}-${r.dest}`;
       const dup = diffOk && seenRouteKeys.has(key);
       if (diffOk) seenRouteKeys.add(key);
-      if (rowInputs[i]) {
-        const ins = rowInputs[i].querySelectorAll("input");
-        if (ins[0]) ins[0].classList.toggle("invalid", !origOk || !diffOk || dup);
-        if (ins[1]) ins[1].classList.toggle("invalid", !destOk || !diffOk || dup);
+
+      if (rowNodes[i]) {
+        const ctrls = rowNodes[i].querySelectorAll(".airport-cell > input, .airport-cell > select");
+        if (ctrls[0]) ctrls[0].classList.toggle("invalid", !origOk || !diffOk || dup);
+        if (ctrls[1]) ctrls[1].classList.toggle("invalid", !destOk || !diffOk || dup);
       }
       if (!origOk || !destOk) {
-        return { ok: false, error: `Route #${i + 1}: enter 3-letter airport codes (e.g. DAD → HKG).` };
+        return { ok: false, error: `Route #${i + 1}: pick an airport or enter a 3-letter IATA code.` };
       }
       if (!diffOk) {
         return { ok: false, error: `Route #${i + 1}: From and To airports must be different.` };
@@ -256,10 +393,14 @@
     }
 
     const currency = (currentState && currentState.config && currentState.config.currency) || "VND";
-    const airlines = GF.parseAirlinesInput(airlinesInputEl.value, currency);
-    airlinesInputEl.classList.toggle("invalid", !airlines);
+    const combinedCodes = [
+      ...Array.from(selectedPresetAirlines),
+      ...otherAirlinesEl.value.trim().split(/[\s,;]+/).filter(Boolean),
+    ].join(", ");
+    const airlines = GF.parseAirlinesInput(combinedCodes, currency);
+    otherAirlinesEl.classList.toggle("invalid", !airlines);
     if (!airlines) {
-      return { ok: false, error: "Airlines must be 2-character IATA codes (e.g. UO, HX) or blank for all." };
+      return { ok: false, error: "Other airlines must be 2-character IATA codes (e.g. NH, JL)." };
     }
 
     return {
@@ -295,18 +436,38 @@
   }
 
   btnAddRoute.addEventListener("click", () => {
-    const last = draftRoutes[draftRoutes.length - 1] || { orig: "DAD", dest: "HKG" };
-    draftRoutes.push({ orig: last.orig, dest: "" });
+    const existing = new Set(draftRoutes.map((r) => `${r.orig}-${r.dest}`));
+    const suggestions = [
+      { orig: "SGN", dest: "DAD" },
+      { orig: "HAN", dest: "DAD" },
+      { orig: "SGN", dest: "HAN" },
+      { orig: "DAD", dest: "HKG" },
+      { orig: "SGN", dest: "SIN" },
+      { orig: "SGN", dest: "BKK" },
+    ];
+    let pick = suggestions.find((s) => !existing.has(`${s.orig}-${s.dest}`));
+    if (!pick) {
+      const codes = Array.from(PRESET_AIRPORT_CODES);
+      outer: for (const o of codes) {
+        for (const d of codes) {
+          if (o !== d && !existing.has(`${o}-${d}`)) {
+            pick = { orig: o, dest: d };
+            break outer;
+          }
+        }
+      }
+    }
+    if (!pick) pick = { orig: "SGN", dest: "DAD" };
+    draftRoutes.push({ orig: pick.orig, dest: pick.dest, customOrig: false, customDest: false });
     dirtyFields = true;
     renderRouteRows(false);
-    const inputs = routeRowsEl.querySelectorAll(".route-row:last-child input");
-    if (inputs[1]) inputs[1].focus();
+    saveConfig();
   });
 
   btnAddReturn.addEventListener("click", () => {
     const last = draftRoutes[draftRoutes.length - 1];
     if (!last || !/^[A-Z]{3}$/.test(last.orig) || !/^[A-Z]{3}$/.test(last.dest) || last.orig === last.dest) {
-      statusEl.textContent = "Fill a valid 3-letter From → To route first.";
+      statusEl.textContent = "Pick a valid From → To route first.";
       return;
     }
     const revExists = draftRoutes.some((r) => r.orig === last.dest && r.dest === last.orig);
@@ -314,17 +475,23 @@
       statusEl.textContent = `Return route ${last.dest} → ${last.orig} is already in the list.`;
       return;
     }
-    draftRoutes.push({ orig: last.dest, dest: last.orig });
+    draftRoutes.push({
+      orig: last.dest,
+      dest: last.orig,
+      customOrig: !PRESET_AIRPORT_CODES.has(last.dest),
+      customDest: !PRESET_AIRPORT_CODES.has(last.orig),
+    });
     dirtyFields = true;
     renderRouteRows(false);
     saveConfig();
   });
 
-  airlinesInputEl.addEventListener("input", () => {
+  otherAirlinesEl.addEventListener("input", () => {
     dirtyFields = true;
-    airlinesInputEl.classList.remove("invalid");
+    otherAirlinesEl.classList.remove("invalid");
+    renderAirlineChips(false);
   });
-  airlinesInputEl.addEventListener("change", () => saveConfig());
+  otherAirlinesEl.addEventListener("change", () => saveConfig());
   startDateEl.addEventListener("change", () => saveConfig());
   endDateEl.addEventListener("change", () => saveConfig());
   nonstopEl.addEventListener("change", () => saveConfig());
@@ -343,7 +510,6 @@
       });
       return;
     }
-    // Always validate & persist latest route/airline edits before starting 1-click export
     saveConfig((saved) => {
       if (!saved) return;
       chrome.runtime.sendMessage({ type: "START_ONE_CLICK" }, (res) => {
@@ -371,6 +537,7 @@
 
   btnCopyLog.addEventListener("click", (e) => {
     e.preventDefault();
+    e.stopPropagation();
     const text = debugLogEl.textContent || "";
     navigator.clipboard
       .writeText(text)

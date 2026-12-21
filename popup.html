@@ -26,10 +26,11 @@
       </div>
       <div id="route-rows" class="route-rows"></div>
 
-      <label class="airlines-field">
-        <span class="field-label">Airlines (IATA codes, blank = all)</span>
-        <input type="text" id="airlines-input" placeholder="UO, HX (or blank for all)" autocomplete="off" />
-      </label>
+      <div class="airlines-section">
+        <span class="field-label">Airlines (pick one or more, or All)</span>
+        <div id="airline-chips" class="airline-chips"></div>
+        <input type="text" id="other-airlines-input" placeholder="Other airline codes (optional, e.g. NH, JL)" autocomplete="off" />
+      </div>
 
       <div class="field-row">
         <label>

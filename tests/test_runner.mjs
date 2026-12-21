@@ -429,9 +429,9 @@ function createBackgroundHarness({ storageDelayMs = 0 } = {}) {
     { code: "UO", shortName: "HK Express", label: "Hong Kong Express (VND)" },
     { code: "HX", shortName: "HK Airlines", label: "Hong Kong Airlines (VND)" },
   ]);
-  assert.deepEqual(GF.parseAirlinesInput("VN, vj", "VND"), [
-    { code: "VN", shortName: "VN", label: "VN (VND)" },
-    { code: "VJ", shortName: "VJ", label: "VJ (VND)" },
+  assert.deepEqual(GF.parseAirlinesInput("nh, jl", "VND"), [
+    { code: "NH", shortName: "NH", label: "NH (VND)" },
+    { code: "JL", shortName: "JL", label: "JL (VND)" },
   ]);
   assert.deepEqual(GF.parseAirlinesInput("   ", "VND"), [
     { code: "", shortName: "All airlines", label: "All Airlines (VND)" },
@@ -549,6 +549,37 @@ function createBackgroundHarness({ storageDelayMs = 0 } = {}) {
   await hSingle.sendMsg({ type: "STEP_DONE", comboIndex: 0 }, t1);
   assert.equal(hSingle.downloads.length, 1);
   assert.equal(hSingle.downloads[0].filename, "SGN-NRT_daily_2027-04-01_2027-04-05.xlsx");
+
+  // 9. Dropdown catalogs, friendly domestic airline names, and unknown city-MID fallback during 1-click run
+  assert(Array.isArray(GF.AIRPORT_GROUPS) && GF.AIRPORT_GROUPS.length >= 2);
+  assert(GF.AIRPORT_GROUPS[0].airports.some((a) => a.code === "SGN"));
+  assert(GF.AIRPORT_GROUPS[0].airports.some((a) => a.code === "DAD"));
+  assert.deepEqual(GF.parseAirlinesInput("VN, VJ", "VND"), [
+    { code: "VN", shortName: "Vietnam Airlines", label: "Vietnam Airlines (VND)" },
+    { code: "VJ", shortName: "Vietjet Air", label: "Vietjet Air (VND)" },
+  ]);
+
+  const hDom = createBackgroundHarness();
+  await hDom.sendMsg({
+    type: "UPDATE_CONFIG",
+    config: {
+      routes: [{ orig: "SGN", dest: "DAD" }],
+      airlines: GF.parseAirlinesInput("VN", "VND"),
+      startDate: "2027-04-01",
+      endDate: "2027-04-02",
+    },
+  });
+  const sDom = await hDom.sendMsg({ type: "START_ONE_CLICK" });
+  const tDom = sDom.state.run.tabId;
+  // Simulate Google rewriting SGN -> unmapped Freebase MID /m/0unknown_city during active run
+  const domCap = await hDom.sendMsg({
+    type: "CALENDAR_CAPTURED",
+    url: "https://www.google.com/_/GetCalendarPicker?hl=en&curr=VND",
+    reqBody: makeReqBody("/m/0unknown_city", "DAD", ["VN"]),
+    respText: makeResp([["2027-04-01", null, [[null, 1450000]]]]),
+  }, tDom);
+  assert.equal(domCap.ok, true);
+  assert.equal(domCap.state.prices["SGN-DAD-VN"]["2027-04-01"], 1450000);
 }
 
 console.log("ALL RUNNER TESTS PASSED!");

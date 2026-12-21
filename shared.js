@@ -21,9 +21,56 @@
     DAD: "DAD",
     "/m/026yqf": "DAD",
     "/m/01_95z": "DAD",
+    SGN: "SGN",
+    "/m/0hn4h": "SGN",
+    HAN: "HAN",
+    "/m/0fnff": "HAN",
     HKG: "HKG",
     "/m/03h64": "HKG",
+    SIN: "SIN",
+    "/m/06t2t": "SIN",
+    BKK: "BKK",
+    "/m/0fn2g": "BKK",
   };
+
+  const AIRPORT_GROUPS = [
+    {
+      group: "Vietnam",
+      airports: [
+        { code: "SGN", name: "Ho Chi Minh City" },
+        { code: "HAN", name: "Hanoi" },
+        { code: "DAD", name: "Da Nang" },
+        { code: "CXR", name: "Nha Trang" },
+        { code: "PQC", name: "Phu Quoc" },
+        { code: "DLI", name: "Da Lat" },
+        { code: "HUI", name: "Hue" },
+        { code: "HPH", name: "Hai Phong" },
+        { code: "VCA", name: "Can Tho" },
+        { code: "UIH", name: "Quy Nhon" },
+        { code: "VII", name: "Vinh" },
+        { code: "VDO", name: "Van Don" },
+      ],
+    },
+    {
+      group: "International",
+      airports: [
+        { code: "HKG", name: "Hong Kong" },
+        { code: "SIN", name: "Singapore" },
+        { code: "BKK", name: "Bangkok (BKK)" },
+        { code: "DMK", name: "Bangkok (DMK)" },
+        { code: "KUL", name: "Kuala Lumpur" },
+        { code: "ICN", name: "Seoul (Incheon)" },
+        { code: "NRT", name: "Tokyo (Narita)" },
+        { code: "HND", name: "Tokyo (Haneda)" },
+        { code: "KIX", name: "Osaka (Kansai)" },
+        { code: "TPE", name: "Taipei" },
+        { code: "MFM", name: "Macau" },
+        { code: "MNL", name: "Manila" },
+        { code: "SYD", name: "Sydney" },
+        { code: "MEL", name: "Melbourne" },
+      ],
+    },
+  ];
 
   // JS Date.getUTCDay(): 0 = Sunday .. 6 = Saturday
   const DAYS_VI_BY_UTC_DAY = [
@@ -36,10 +83,22 @@
     "Thứ Bảy",
   ];
 
-  const KNOWN_AIRLINES = {
-    UO: { shortName: "HK Express", label: "Hong Kong Express" },
-    HX: { shortName: "HK Airlines", label: "Hong Kong Airlines" },
-  };
+  const PRESET_AIRLINES = [
+    { code: "VN", shortName: "Vietnam Airlines", label: "Vietnam Airlines" },
+    { code: "VJ", shortName: "Vietjet Air", label: "Vietjet Air" },
+    { code: "QH", shortName: "Bamboo", label: "Bamboo Airways" },
+    { code: "VU", shortName: "Vietravel", label: "Vietravel Airlines" },
+    { code: "UO", shortName: "HK Express", label: "Hong Kong Express" },
+    { code: "HX", shortName: "HK Airlines", label: "Hong Kong Airlines" },
+    { code: "CX", shortName: "Cathay Pacific", label: "Cathay Pacific" },
+    { code: "AK", shortName: "AirAsia", label: "AirAsia" },
+    { code: "TR", shortName: "Scoot", label: "Scoot" },
+    { code: "SQ", shortName: "Singapore Air", label: "Singapore Airlines" },
+  ];
+
+  const KNOWN_AIRLINES = Object.fromEntries(
+    PRESET_AIRLINES.map((a) => [a.code, { shortName: a.shortName, label: a.label }])
+  );
 
   function comboKey(orig, dest, airlineCode) {
     return `${orig}-${dest}-${airlineCode || "ALL"}`;
@@ -523,6 +582,8 @@
 
   const api = {
     DEFAULT_CONFIG,
+    AIRPORT_GROUPS,
+    PRESET_AIRLINES,
     KNOWN_AIRLINES,
     LOC_ALIASES,
     DAYS_VI_BY_UTC_DAY,

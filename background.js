@@ -184,7 +184,7 @@ async function handleCalendarCaptured(msg, sender) {
       addWarning("Skipped round-trip calendar. Switch Google Flights to 'One way'.");
       meta.lastEvent = "Skipped round-trip calendar (need One way).";
     } else if (parsedMeta.reason === "unfiltered_airline") {
-      meta.lastEvent = "Ignored unfiltered calendar (waiting for single UO/HX filter).";
+      meta.lastEvent = "Ignored calendar with mismatched airline filter.";
     }
     meta.warnings = warnings.slice(-3);
     await chrome.storage.local.set({ [STORAGE_KEYS.META]: meta });
@@ -195,7 +195,22 @@ async function handleCalendarCaptured(msg, sender) {
 
   const { prices: newPrices, rpcError, seenDates } = parseCalendarResponse(msg.respText, parsedMeta.tripType);
   const keys = Object.keys(newPrices).sort();
-  const bucketKey = comboKey(parsedMeta.orig, parsedMeta.dest, parsedMeta.airline);
+
+  // During an active 1-click run, fall back to the active combo's route if Google rewrote an airport to an unmapped city MID (/m/...)
+  let resolvedOrig = parsedMeta.orig;
+  let resolvedDest = parsedMeta.dest;
+  if (run.active) {
+    const activeCombo = getCombos(config)[run.comboIndex];
+    const isConfiguredRoute = config.routes.some(
+      (r) => r.orig === resolvedOrig && r.dest === resolvedDest
+    );
+    if (activeCombo && !isConfiguredRoute && activeCombo.code === parsedMeta.airline) {
+      resolvedOrig = activeCombo.orig;
+      resolvedDest = activeCombo.dest;
+    }
+  }
+
+  const bucketKey = comboKey(resolvedOrig, resolvedDest, parsedMeta.airline);
   if (seenDates.length) {
     const seenBucket = { ...(seen[bucketKey] || {}) };
     for (const dt of seenDates) seenBucket[dt] = 1;
@@ -221,7 +236,7 @@ async function handleCalendarCaptured(msg, sender) {
   prices[bucketKey] = { ...(prices[bucketKey] || {}), ...newPrices };
 
   const airlineDisplay = parsedMeta.airline || "ALL";
-  meta.lastEvent = `Imported ${keys.length} day(s) for ${parsedMeta.orig} → ${parsedMeta.dest} (${airlineDisplay}).`;
+  meta.lastEvent = `Imported ${keys.length} day(s) for ${resolvedOrig} → ${resolvedDest} (${airlineDisplay}).`;
   meta.warnings = warnings.slice(-3);
 
   await chrome.storage.local.set({
