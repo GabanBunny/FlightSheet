@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FlightSheet</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>FlightSheet</h1>
+        <p class="subtitle" id="subtitle">DAD ↔ HKG • UO, HX</p>
+      </div>
+      <span class="badge" id="total-badge">0 / 0</span>
+    </header>
+
+    <section class="panel config">
+      <div class="routes-head">
+        <span class="field-label">Routes (1 = single, 2+ = multi)</span>
+        <div class="route-tools">
+          <button class="link-btn" id="btn-add-return" type="button" title="Add reverse of last route">⇄ Return</button>
+          <button class="link-btn" id="btn-add-route" type="button">+ Add</button>
+        </div>
+      </div>
+      <div id="route-rows" class="route-rows"></div>
+
+      <label class="airlines-field">
+        <span class="field-label">Airlines (IATA codes, blank = all)</span>
+        <input type="text" id="airlines-input" placeholder="UO, HX (or blank for all)" autocomplete="off" />
+      </label>
+
+      <div class="field-row">
+        <label>
+          <span class="field-label">Start</span>
+          <input type="date" id="start-date" />
+        </label>
+        <label>
+          <span class="field-label">End</span>
+          <input type="date" id="end-date" />
+        </label>
+      </div>
+      <div class="checks">
+        <label class="check">
+          <input type="checkbox" id="nonstop-only" />
+          <span>Nonstop only</span>
+        </label>
+      </div>
+    </section>
+
+    <button class="btn primary full" id="btn-run">Run 1-Click Export (.xlsx)</button>
+
+    <section class="panel">
+      <div class="section-head">
+        <span>Capture Progress</span>
+      </div>
+      <div id="combo-list" class="combo-list"></div>
+    </section>
+
+    <div class="actions">
+      <button class="btn success" id="btn-download" disabled>Download .xlsx</button>
+      <button class="link-btn danger" id="btn-clear">Clear</button>
+    </div>
+
+    <div id="status-msg" class="status-msg">Ready.</div>
+    <div id="warnings" class="warnings" hidden></div>
+
+    <details class="log-box">
+      <summary>
+        <span>Debug Log</span>
+        <button class="link-btn" id="btn-copy-log" type="button">Copy Log</button>
+      </summary>
+      <pre id="debug-log" class="debug-log">(no logs yet)</pre>
+    </details>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

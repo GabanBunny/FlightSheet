@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "FlightSheet — Flight Calendar to Excel",
+  "version": "1.0.0",
+  "description": "1-click Google Flights daily price capture in Brave with styled Excel (.xlsx) export.",
+  "permissions": [
+    "storage",
+    "downloads",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://www.google.com/travel/flights*",
+    "https://www.google.com.vn/travel/flights*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "FlightSheet",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.google.com/travel/flights*",
+        "https://www.google.com.vn/travel/flights*"
+      ],
+      "js": [
+        "capture_main.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.google.com/travel/flights*",
+        "https://www.google.com.vn/travel/flights*"
+      ],
+      "js": [
+        "shared.js",
+        "bridge.js"
+      ],
+      "world": "ISOLATED",
+      "run_at": "document_start"
+    }
+  ]
+}
